@@ -23,6 +23,7 @@ This library uses semantic versioning (`vX.Y.Z`). Tags are automatically created
 
 | Package | Description | README |
 |---------|-------------|--------|
+| [rasauth](#rasauth) | OAuth2 tokens and JWKS key fetching | [README](rasauth/README.md) |
 | [rascache](#rascache) | Generic TTL cache with singleflight | [README](rascache/README.md) |
 | [rasconfig](#rasconfig) | Database pools and env helpers | [README](rasconfig/README.md) |
 | [rasconversion](#rasconversion) | pgtype ↔ Go type conversions | [README](rasconversion/README.md) |
