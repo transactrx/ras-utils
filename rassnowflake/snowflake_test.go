@@ -1,4 +1,4 @@
-package rasconfig
+package rassnowflake
 
 import (
 	"context"

@@ -25,13 +25,16 @@ This library uses semantic versioning (`vX.Y.Z`). Tags are automatically created
 |---------|-------------|--------|
 | [rasauth](#rasauth) | OAuth2 tokens and JWKS key fetching | [README](rasauth/README.md) |
 | [rascache](#rascache) | Generic TTL cache with singleflight | [README](rascache/README.md) |
-| [rasconfig](#rasconfig) | Database pools and env helpers | [README](rasconfig/README.md) |
+| [rasconfig](#rasconfig) | **Deprecated** facade over rasenv/raspg/rassnowflake | [README](rasconfig/README.md) |
 | [rasconversion](#rasconversion) | pgtype ↔ Go type conversions | [README](rasconversion/README.md) |
+| [rasenv](#rasenv) | Environment variable helpers (stdlib only) | [README](rasenv/README.md) |
 | [rasevents](#rasevents) | NATS event publishing | [README](rasevents/README.md) |
 | [rasformat](#rasformat) | PHI masking and string formatting | [README](rasformat/README.md) |
 | [rashttp](#rashttp) | HTTP request/response helpers | [README](rashttp/README.md) |
 | [raslocation](#raslocation) | Operating hours and scheduling | [README](raslocation/README.md) |
 | [raslogging](#raslogging) | HTTP logging middleware | [README](raslogging/README.md) |
+| [raspg](#raspg) | PostgreSQL connection pools (pgxpool) | [README](raspg/README.md) |
+| [rassnowflake](#rassnowflake) | Snowflake connection pool (JWT auth) | [README](rassnowflake/README.md) |
 | [rasstack](#rasstack) | Middleware composition | [README](rasstack/README.md) |
 | [rastime](#rastime) | TimeOfDay, DateRange, and schedule types | [README](rastime/README.md) |
 | [rasvalidation](#rasvalidation) | UUID, email, phone, NPI validators | [README](rasvalidation/README.md) |
@@ -101,21 +104,40 @@ func GetAuthToken() (string, bool) {
 
 ## rasconfig
 
-Database configuration and environment variable helpers.
+`rasconfig` is a **deprecated facade**. Every symbol is an alias or one-line wrapper over the packages below; it still compiles, but importing it pulls in both the pgx and gosnowflake dependency trees.
+
+Migrate by swapping the import — symbol names are unchanged:
+
+| Old | New |
+|-----|-----|
+| `rasconfig.GetEnvironmentVariableOr*` | `rasenv.GetEnvironmentVariableOr*` |
+| `rasconfig.DBConfig`, `InitDbPool`, `InitReadOnlyDbPool` | `raspg.DBConfig`, `raspg.InitDbPool`, `raspg.InitReadOnlyDbPool` |
+| `rasconfig.SnowflakeDBConfig`, `NewSnowflakePool` | `rassnowflake.SnowflakeDBConfig`, `rassnowflake.NewSnowflakePool` |
+
+## rasenv
+
+Environment variable helpers. Stdlib only.
 
 ```go
-import "github.com/transactrx/ras-utils/rasconfig"
+import "github.com/transactrx/ras-utils/rasenv"
 
 // Environment variables with defaults
-host := rasconfig.GetEnvironmentVariableOrDefault("DB_HOST", "localhost")
-port := rasconfig.GetEnvironmentVariableOrDefaultInt("DB_PORT", 5432)
-timeout := rasconfig.GetEnvironmentVariableOrDefaultDuration("DB_TIMEOUT", "30s")
+host := rasenv.GetEnvironmentVariableOrDefault("DB_HOST", "localhost")
+port := rasenv.GetEnvironmentVariableOrDefaultInt("DB_PORT", 5432)
+timeout := rasenv.GetEnvironmentVariableOrDefaultDuration("DB_TIMEOUT", "30s")
 
 // Required environment variables (panics if missing)
-apiKey := rasconfig.GetEnvironmentVariableOrPanic("API_KEY", "API_KEY is required")
+apiKey := rasenv.GetEnvironmentVariableOrPanic("API_KEY", "API_KEY is required")
+```
 
-// Database connection pool
-cfg := &rasconfig.DBConfig{
+## raspg
+
+PostgreSQL connection pools via pgxpool.
+
+```go
+import "github.com/transactrx/ras-utils/raspg"
+
+cfg := &raspg.DBConfig{
     Host:                  "localhost",
     ReadOnlyHost:          "readonly.localhost",
     Port:                  "5432",
@@ -129,11 +151,18 @@ cfg := &rasconfig.DBConfig{
     ConnectionTimeout:     5 * time.Second,
 }
 
-pool, err := rasconfig.InitDbPool(ctx, cfg)
-readOnlyPool, err := rasconfig.InitReadOnlyDbPool(ctx, cfg)
+pool, err := raspg.InitDbPool(ctx, cfg)
+readOnlyPool, err := raspg.InitReadOnlyDbPool(ctx, cfg)
+```
 
-// Snowflake connection pool (JWT authentication with private key)
-sfCfg := &rasconfig.SnowflakeDBConfig{
+## rassnowflake
+
+Snowflake connection pool with JWT (key-pair) authentication.
+
+```go
+import "github.com/transactrx/ras-utils/rassnowflake"
+
+sfCfg := &rassnowflake.SnowflakeDBConfig{
     Host:                  "account.snowflakecomputing.com",
     Port:                  443,
     Database:              "MY_DB",
@@ -146,7 +175,7 @@ sfCfg := &rasconfig.SnowflakeDBConfig{
     MaxConnectionLifetime: 30 * time.Minute,
 }
 
-db, err := rasconfig.NewSnowflakePool(ctx, sfCfg)
+db, err := rassnowflake.NewSnowflakePool(ctx, sfCfg)
 if err != nil {
     log.Fatal(err)
 }

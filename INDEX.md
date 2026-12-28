@@ -7,13 +7,16 @@ Navigation map for LLM agents. Use this to find files by topic.
 | Package | Purpose | Entry Point |
 |---------|---------|-------------|
 | `rascache/` | TTL cache with singleflight | `cache.go` |
-| `rasconfig/` | DB pools, env helpers, Snowflake | `db.go`, `environment.go` |
+| `rasconfig/` | Deprecated facade over `rasenv`/`raspg`/`rassnowflake` | `environment.go`, `db.go`, `snowflake.go` |
 | `rasconversion/` | pgtype ↔ Go type conversions | `pgtypeHelpers.go` |
+| `rasenv/` | Env var helpers (stdlib only) | `env.go` |
 | `rasevents/` | NATS event publishing | `eventsHandler.go` |
 | `rasformat/` | PHI masking, phone/date formatting | `format.go` |
 | `rashttp/` | HTTP request/response helpers | `http.go` |
 | `raslocation/` | Operating hours, timezone scheduling | `location.go` |
 | `raslogging/` | HTTP logging middleware | `logging.go` |
+| `raspg/` | PostgreSQL pools (pgxpool) | `pg.go` |
+| `rassnowflake/` | Snowflake pool (JWT auth) | `snowflake.go` |
 | `rasstack/` | Middleware composition | `stack.go` |
 | `rastime/` | TimeOfDay, DateRange, DayOfWeek | `time.go` |
 | `rasvalidation/` | UUID, email, phone, NPI validators | `validation.go` |
@@ -25,6 +28,7 @@ Navigation map for LLM agents. Use this to find files by topic.
 ```
 rastime ← raslocation
 rasformat ← rasvalidation (deprecated wrappers)
+rasenv, raspg, rassnowflake ← rasconfig (deprecated facade)
 (all others are independent)
 ```
 
@@ -33,9 +37,9 @@ rasformat ← rasvalidation (deprecated wrappers)
 | Need | Package | Key Functions |
 |------|---------|---------------|
 | Cache with TTL | `rascache` | `NewCache`, `GetOrStore` |
-| DB connection pool | `rasconfig` | `InitDbPool`, `InitReadOnlyDbPool` |
-| Snowflake connection | `rasconfig` | `NewSnowflakePool` |
-| Env var with default | `rasconfig` | `GetEnvironmentVariableOrDefault` |
+| DB connection pool | `raspg` | `InitDbPool`, `InitReadOnlyDbPool` |
+| Snowflake connection | `rassnowflake` | `NewSnowflakePool` |
+| Env var with default | `rasenv` | `GetEnvironmentVariableOrDefault` |
 | Nullable → pgtype | `rasconversion` | `ConvertToPgtype*` |
 | pgtype → Go | `rasconversion` | `ConvertFromPgtype*` |
 | Publish NATS event | `rasevents` | `SendEvent`, `SendEventAsync` |
