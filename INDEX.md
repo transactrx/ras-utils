@@ -18,7 +18,7 @@ Navigation map for LLM agents. Use this to find files by topic.
 | `rastime/` | TimeOfDay, DateRange, DayOfWeek | `time.go` |
 | `rasvalidation/` | UUID, email, phone, NPI validators | `validation.go` |
 | `rasworker/` | Worker pool with shutdown | `worker.go` |
-| `rasauth/` | OAuth2 client credentials | `auth.go` |
+| `rasauth/` | OAuth2 client credentials, JWKS key fetching for JWT validation | `auth.go`, `jwks.go` |
 
 ## Dependency Graph
 
@@ -53,3 +53,4 @@ rasformat ← rasvalidation (deprecated wrappers)
 | Validate NPI | `rasvalidation` | `IsValidNPI` |
 | Worker pool | `rasworker` | `NewPool`, `Submit` |
 | OAuth token | `rasauth` | `GetToken` |
+| Validate JWT via JWKS | `rasauth` | `NewJWKSFetcher`, `KeyFunc`, `GetKey` |

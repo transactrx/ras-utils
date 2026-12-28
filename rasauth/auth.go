@@ -1,4 +1,5 @@
-// Package rasauth provides OAuth2 client credentials token acquisition.
+// Package rasauth provides OAuth2 client credentials token acquisition and
+// JWKS key fetching for JWT signature validation.
 package rasauth
 
 import (

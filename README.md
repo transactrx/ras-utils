@@ -23,6 +23,7 @@ This library uses semantic versioning (`vX.Y.Z`). Tags are automatically created
 
 | Package | Description | README |
 |---------|-------------|--------|
+| [rasauth](#rasauth) | OAuth2 tokens and JWKS key fetching | [README](rasauth/README.md) |
 | [rascache](#rascache) | Generic TTL cache with singleflight | [README](rascache/README.md) |
 | [rasconfig](#rasconfig) | Database pools and env helpers | [README](rasconfig/README.md) |
 | [rasconversion](#rasconversion) | pgtype ↔ Go type conversions | [README](rasconversion/README.md) |
@@ -642,6 +643,54 @@ if err != nil {
 token, err := rasauth.GetCISToken(clientID, clientSecret, tokenURL)  // form body + openid scope
 token, err := rasauth.GetJWTToken(clientID, clientSecret, tokenURL)  // Basic Auth
 ```
+
+### JWKS key fetching (JWT validation)
+
+`JWKSFetcher` fetches RSA signing keys from a JWKS endpoint (e.g. Keycloak `.../protocol/openid-connect/certs`) so services can validate JWTs without hard-coded public keys. It returns keys only — audience, expiry, and claim checks stay with the caller.
+
+**Explain it like I'm 5:** the login server stamps every token. The fetcher asks the login server what real stamps look like, remembers the answer for an hour, asks again right away if it sees a stamp it doesn't know (while still checking known stamps from memory), and keeps using its last good answer if the login server is briefly unreachable.
+
+```go
+import (
+    "github.com/golang-jwt/jwt/v5"
+    "github.com/transactrx/ras-utils/rasauth"
+)
+
+// At startup — performs one synchronous fetch; fail fast on error.
+fetcher, err := rasauth.NewJWKSFetcher(
+    "https://auth.example.com/realms/my-realm/protocol/openid-connect/certs",
+    rasauth.WithTTL(time.Hour),                // default 1h
+    rasauth.WithRefreshCooldown(time.Minute),  // default 1m
+    rasauth.WithHTTPClient(&http.Client{Timeout: 10 * time.Second}), // default 10s timeout
+)
+if err != nil {
+    return fmt.Errorf("initialize JWKS: %w", err)
+}
+
+// Per request — pass KeyFunc (the method value, not a call) to jwt.Parse.
+token, err := jwt.ParseWithClaims(raw, &jwt.RegisteredClaims{}, fetcher.KeyFunc,
+    jwt.WithValidMethods([]string{"RS256"}),
+    jwt.WithAudience("my-audience"),
+    jwt.WithExpirationRequired(),
+)
+
+// Direct lookup by kid
+key, err := fetcher.GetKey("my-kid") // *rsa.PublicKey
+```
+
+Behaviour:
+
+| Situation | Result |
+|-----------|--------|
+| Constructor URL not `https://` | Error |
+| Initial fetch fails or returns no RSA `use=sig` keys | Error |
+| JWK with empty modulus, exponent outside 2..2^31-1, no `kid`, or a repeated `kid` (first wins) | Skipped (logged) |
+| Keys fresh (younger than TTL), kid known | Served from memory, no HTTP call |
+| Keys older than TTL, kid known | Current key returned immediately; one background refetch (rate-limited to once per refresh cooldown). On failure the last good keys are kept and the error is logged |
+| Unknown kid (key rotation) | One refetch, rate-limited to once per refresh cooldown |
+| Concurrent callers during a refetch | Known kids never wait; unknown-kid callers share the single in-flight fetch |
+| `KeyFunc` with alg other than RS256/384/512 (incl. PS*) or missing/non-string `kid` | Error |
+| `WithRefreshCooldown(0)` | Rate limiting off — every unknown kid fetches. Tests only |
 
 ## rasvalidation
 
