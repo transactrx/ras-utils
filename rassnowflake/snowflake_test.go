@@ -67,6 +67,9 @@ func TestNewSnowflakePool(t *testing.T) {
 			}
 			t.Fatal("expected error for invalid host")
 		}
+		if cfg.MaxConnections != 0 || cfg.MaxIdleConnections != 0 || cfg.MaxConnectionLifetime != 0 {
+			t.Errorf("caller config mutated with defaults: %+v", cfg)
+		}
 	})
 
 	t.Run("valid DER key creates pool", func(t *testing.T) {

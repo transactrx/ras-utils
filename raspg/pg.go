@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,41 +31,7 @@ type DBConfig struct {
 // InitDbPool creates and returns a PostgreSQL connection pool using the provided configuration.
 // It verifies connectivity by pinging the database before returning.
 func InitDbPool(ctx context.Context, cfg *DBConfig) (*pgxpool.Pool, error) {
-	slog.Debug("Config stuff", "debug config", cfg)
-
-	connString := fmt.Sprintf(
-		"host=%s port=%s dbname=%s user=%s password=%s sslmode=disable",
-		cfg.Host,
-		cfg.Port,
-		cfg.DatabaseName,
-		cfg.User,
-		cfg.Password,
-	)
-
-	poolConfig, err := pgxpool.ParseConfig(connString)
-	if err != nil {
-		return nil, fmt.Errorf("unable to parse connection string: %w", err)
-	}
-
-	poolConfig.MaxConns = int32(cfg.MaxConnections)
-	poolConfig.MinConns = int32(cfg.MinConnections)
-	poolConfig.MaxConnLifetime = cfg.MaxConnectionLifetime
-	poolConfig.MaxConnIdleTime = cfg.MaxConnectionIdleTime
-	poolConfig.HealthCheckPeriod = cfg.ConnectionTimeout
-
-	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
-	if err != nil {
-		return nil, fmt.Errorf("unable to create connection pool: %w", err)
-	}
-
-	if err := pool.Ping(ctx); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("unable to ping database: %w", err)
-	}
-
-	slog.Info("database connection pool established", "host", cfg.Host, "database", cfg.DatabaseName)
-
-	return pool, nil
+	return initPool(ctx, cfg, cfg.Host, "")
 }
 
 // InitReadOnlyDbPool creates a connection pool to the read-only replica specified in [DBConfig.ReadOnlyHost].
@@ -73,19 +40,13 @@ func InitReadOnlyDbPool(ctx context.Context, cfg *DBConfig) (*pgxpool.Pool, erro
 	if cfg.ReadOnlyHost == "" {
 		return nil, fmt.Errorf("ReadOnlyHost is not configured")
 	}
+	return initPool(ctx, cfg, cfg.ReadOnlyHost, "read-only ")
+}
 
-	slog.Debug("Config stuff (read-only)", "debug config", cfg)
-
-	connString := fmt.Sprintf(
-		"host=%s port=%s dbname=%s user=%s password=%s sslmode=disable",
-		cfg.ReadOnlyHost,
-		cfg.Port,
-		cfg.DatabaseName,
-		cfg.User,
-		cfg.Password,
-	)
-
-	poolConfig, err := pgxpool.ParseConfig(connString)
+// initPool builds, creates, and pings a pool against host. label ("" or "read-only ")
+// prefixes error and log wording so both public entry points keep their original messages.
+func initPool(ctx context.Context, cfg *DBConfig, host, label string) (*pgxpool.Pool, error) {
+	poolConfig, err := pgxpool.ParseConfig(connString(host, cfg))
 	if err != nil {
 		return nil, fmt.Errorf("unable to parse connection string: %w", err)
 	}
@@ -98,15 +59,26 @@ func InitReadOnlyDbPool(ctx context.Context, cfg *DBConfig) (*pgxpool.Pool, erro
 
 	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
 	if err != nil {
-		return nil, fmt.Errorf("unable to create read-only connection pool: %w", err)
+		return nil, fmt.Errorf("unable to create %sconnection pool: %w", label, err)
 	}
 
 	if err := pool.Ping(ctx); err != nil {
 		pool.Close()
-		return nil, fmt.Errorf("unable to ping read-only database: %w", err)
+		return nil, fmt.Errorf("unable to ping %sdatabase: %w", label, err)
 	}
 
-	slog.Info("read-only database connection pool established", "host", cfg.ReadOnlyHost, "database", cfg.DatabaseName)
+	slog.Info(label+"database connection pool established", "host", host, "database", cfg.DatabaseName)
 
 	return pool, nil
+}
+
+// connString builds a keyword/value DSN for host. Every value is single-quoted with
+// backslash and quote escaped, so passwords containing spaces, quotes, or backslashes
+// parse correctly. The DSN contains the password: never log it.
+func connString(host string, cfg *DBConfig) string {
+	q := func(v string) string {
+		return "'" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(v) + "'"
+	}
+	return fmt.Sprintf("host=%s port=%s dbname=%s user=%s password=%s sslmode=disable",
+		q(host), q(cfg.Port), q(cfg.DatabaseName), q(cfg.User), q(cfg.Password))
 }

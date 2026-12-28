@@ -41,7 +41,9 @@ clinicalPlusJobs actually use Snowflake.
    as today's `rasconfig` symbols.
 2. Each new package's non-stdlib dependency set is exactly the one in the table above.
 3. Zero breaking change: every current `rasconfig.*` reference compiles and behaves as before.
-4. notificationEngine can import `rasenv` without `pgxpool` or `gosnowflake` entering its module graph.
+4. notificationEngine can import `rasenv` without `pgxpool` or `gosnowflake` entering its **build** graph (`go list -deps`). The module graph still lists them
+   (ras-utils is one module), so `go.sum` gains `/go.mod` hash lines — expected, nothing is compiled
+   or linked. Full module isolation would need nested modules; not worth it today.
 
 ## Non-goals
 
@@ -174,8 +176,9 @@ underlying package's). Behavioural tables live in the new packages.
 ## Rollout
 
 1. Merge to `main`, tag `v1.0.25`. (Owner handles the release.)
-2. notificationEngine: bump to `v1.0.25`, import `rasenv` in `pkg/config`; confirm `go.mod`/`go.sum`
-   gain no `gosnowflake` (NE already uses pgx directly, so `jackc` entries are expected).
+2. notificationEngine: bump to `v1.0.25`, import `rasenv` in `pkg/config`; confirm
+   `go list -deps ./... | grep snowflakedb` is empty. `go.sum` will gain gosnowflake `/go.mod` hash
+   lines (module graph, not build graph) — expected. NE already uses pgx directly, so `jackc` is fine.
 3. Other consumers: switch imports (`rasconfig` → `raspg` / `rassnowflake` / `rasenv`) whenever they
    next touch config — a mechanical find/replace since symbol names are unchanged.
 

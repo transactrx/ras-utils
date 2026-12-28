@@ -47,26 +47,28 @@ func NewSnowflakePool(ctx context.Context, config *SnowflakeDBConfig) (*sql.DB, 
 		return nil, fmt.Errorf("failed to open db: %w", err)
 	}
 
-	// Set Connection Defaults
-	if config.MaxConnections == 0 {
-		config.MaxConnections = 10
+	// Defaults applied to locals so the caller's config is never mutated.
+	maxOpen, maxIdle, maxLifetime := config.MaxConnections, config.MaxIdleConnections, config.MaxConnectionLifetime
+	if maxOpen == 0 {
+		maxOpen = 10
 	}
-	if config.MaxIdleConnections == 0 {
-		config.MaxIdleConnections = 5
+	if maxIdle == 0 {
+		maxIdle = 5
 	}
-	if config.MaxConnectionLifetime == 0 {
-		config.MaxConnectionLifetime = 30 * time.Minute
+	if maxLifetime == 0 {
+		maxLifetime = 30 * time.Minute
 	}
 
 	// Tune the pool – adjust values per your workload
-	db.SetMaxOpenConns(config.MaxConnections)
-	db.SetMaxIdleConns(config.MaxIdleConnections)
-	db.SetConnMaxLifetime(config.MaxConnectionLifetime)
+	db.SetMaxOpenConns(maxOpen)
+	db.SetMaxIdleConns(maxIdle)
+	db.SetConnMaxLifetime(maxLifetime)
 
 	// Validate connection
 	if err := db.PingContext(ctx); err != nil {
 		// Log detailed connection info for debugging
 		slog.Error("Snowflake connection failed", "host", config.Host, "user", config.User, "port", config.Port, "err", err)
+		_ = db.Close()
 		return nil, fmt.Errorf("failed to ping Snowflake (Account: %s, User: %s): %w",
 			config.Host, config.User, err)
 	}

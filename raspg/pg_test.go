@@ -1,9 +1,14 @@
 package raspg
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestDBConfig(t *testing.T) {
@@ -64,6 +69,8 @@ func TestInitDbPool_InvalidHost(t *testing.T) {
 	if err == nil {
 		pool.Close()
 		t.Error("expected error for invalid host")
+	} else if !strings.HasPrefix(err.Error(), "unable to ping database:") {
+		t.Errorf("error wording changed: %v", err)
 	}
 }
 
@@ -115,5 +122,44 @@ func TestInitReadOnlyDbPool_InvalidHost(t *testing.T) {
 	if err == nil {
 		pool.Close()
 		t.Error("expected error for invalid read-only host")
+	} else if !strings.HasPrefix(err.Error(), "unable to ping read-only database:") {
+		t.Errorf("error wording changed: %v", err)
+	}
+}
+
+// TestConnString_SpecialCharacters guards against DSN injection/breakage from unescaped values.
+func TestConnString_SpecialCharacters(t *testing.T) {
+	cases := []string{"simple", "has space", `it's`, `back\slash`, `a\'b`, "x sslmode=require", ""}
+	for _, pw := range cases {
+		t.Run(pw, func(t *testing.T) {
+			cfg := &DBConfig{Port: "5432", DatabaseName: "my db", User: "o'neil", Password: pw}
+			pc, err := pgxpool.ParseConfig(connString("db.local", cfg))
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			cc := pc.ConnConfig
+			if cc.Password != pw || cc.User != "o'neil" || cc.Database != "my db" || cc.Host != "db.local" || cc.Port != 5432 {
+				t.Errorf("round-trip mismatch: host=%q port=%d db=%q user=%q pw=%q", cc.Host, cc.Port, cc.Database, cc.User, cc.Password)
+			}
+			if cc.TLSConfig != nil {
+				t.Error("password value overrode sslmode=disable")
+			}
+		})
+	}
+}
+
+// TestInitDbPool_DoesNotLogPassword ensures no DBConfig value (incl. password) reaches the logger.
+func TestInitDbPool_DoesNotLogPassword(t *testing.T) {
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	cfg := &DBConfig{Host: "localhost", ReadOnlyHost: "localhost", Port: "not-a-port", Password: "s3cret-pw"}
+	_, _ = InitDbPool(context.Background(), cfg)
+	_, _ = InitReadOnlyDbPool(context.Background(), cfg)
+
+	if strings.Contains(buf.String(), "s3cret-pw") {
+		t.Errorf("password leaked to logs: %s", buf.String())
 	}
 }

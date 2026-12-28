@@ -1,4 +1,6 @@
-// Package rasconfig is deprecated: use rasenv, raspg, or rassnowflake directly.
+// Package rasconfig is a compatibility facade over rasenv, raspg, and rassnowflake.
+//
+// Deprecated: import rasenv, raspg, or rassnowflake directly.
 //
 // Every symbol here is a type alias or one-line wrapper delegating to those packages.
 // Importing rasconfig pulls in the pgx and gosnowflake dependency sets; importing the
