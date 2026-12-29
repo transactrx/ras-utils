@@ -34,7 +34,7 @@ This is a **shared utility library** imported by other services. Changes here af
 
 ## File Access
 
-- All packages are independent except `raslocation` depends on `rastime`
+- All packages are independent except `raslocation` depends on `rastime`, and `rasconfig` (deprecated facade) depends on `rasenv`, `raspg`, `rassnowflake` (one-way; those import nothing internal)
 - No circular dependencies
 - No new packages without explicit request
 

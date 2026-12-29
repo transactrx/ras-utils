@@ -1,4 +1,4 @@
-package rasconfig
+package rasenv
 
 import (
 	"os"

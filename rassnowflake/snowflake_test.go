@@ -1,4 +1,4 @@
-package rasconfig
+package rassnowflake
 
 import (
 	"context"
@@ -66,6 +66,9 @@ func TestNewSnowflakePool(t *testing.T) {
 				_ = db.Close()
 			}
 			t.Fatal("expected error for invalid host")
+		}
+		if cfg.MaxConnections != 0 || cfg.MaxIdleConnections != 0 || cfg.MaxConnectionLifetime != 0 {
+			t.Errorf("caller config mutated with defaults: %+v", cfg)
 		}
 	})
 

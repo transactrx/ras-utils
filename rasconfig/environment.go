@@ -1,62 +1,42 @@
+// Package rasconfig is a compatibility facade over rasenv, raspg, and rassnowflake.
+//
+// Deprecated: import rasenv, raspg, or rassnowflake directly.
+//
+// Every symbol here is a type alias or one-line wrapper delegating to those packages.
+// Importing rasconfig pulls in the pgx and gosnowflake dependency sets; importing the
+// specific package avoids that.
 package rasconfig
 
 import (
-	"log/slog"
-	"os"
-	"strconv"
 	"time"
+
+	"github.com/transactrx/ras-utils/rasenv"
 )
 
-// GetEnvironmentVariableOrDefault returns the value of the environment variable named by key,
-// or defaultValue if the variable is not set or empty.
+// GetEnvironmentVariableOrDefault returns the value of key, or defaultValue if unset or empty.
+//
+// Deprecated: use rasenv.GetEnvironmentVariableOrDefault.
 func GetEnvironmentVariableOrDefault(key string, defaultValue string) string {
-	valueStr := os.Getenv(key)
-	if valueStr == "" {
-		return defaultValue
-	}
-	return valueStr
+	return rasenv.GetEnvironmentVariableOrDefault(key, defaultValue)
 }
 
-// GetEnvironmentVariableOrPanic returns the value of the environment variable named by key.
-// It panics with panicMessage if the variable is not set or empty.
+// GetEnvironmentVariableOrPanic returns the value of key, panicking with panicMessage if unset or empty.
+//
+// Deprecated: use rasenv.GetEnvironmentVariableOrPanic.
 func GetEnvironmentVariableOrPanic(key string, panicMessage string) string {
-	value := os.Getenv(key)
-	if value == "" {
-		slog.Error("environment variable key is missing", "key missing", key)
-		panic(panicMessage)
-	}
-	return value
+	return rasenv.GetEnvironmentVariableOrPanic(key, panicMessage)
 }
 
-// GetEnvironmentVariableOrDefaultInt returns the integer value of the environment variable named by key,
-// or defaultValue if the variable is not set, empty, or not a valid integer.
+// GetEnvironmentVariableOrDefaultInt returns the int value of key, or defaultValue if unset, empty, or invalid.
+//
+// Deprecated: use rasenv.GetEnvironmentVariableOrDefaultInt.
 func GetEnvironmentVariableOrDefaultInt(key string, defaultValue int) int {
-	valueStr := os.Getenv(key)
-	if valueStr == "" {
-		return defaultValue
-	}
-	valueInt, err := strconv.Atoi(valueStr)
-	if err != nil {
-		return defaultValue
-	}
-
-	return valueInt
+	return rasenv.GetEnvironmentVariableOrDefaultInt(key, defaultValue)
 }
 
-// GetEnvironmentVariableOrDefaultDuration returns the duration value of the environment variable named by key,
-// or the parsed defaultValue if the variable is not set, empty, or not a valid duration string.
+// GetEnvironmentVariableOrDefaultDuration returns the duration value of key, or the parsed defaultValue.
+//
+// Deprecated: use rasenv.GetEnvironmentVariableOrDefaultDuration.
 func GetEnvironmentVariableOrDefaultDuration(key string, defaultValue string) time.Duration {
-	valueStr := os.Getenv(key)
-	if valueStr == "" {
-		duration, _ := time.ParseDuration(defaultValue)
-		return duration
-	}
-
-	duration, err := time.ParseDuration(valueStr)
-	if err != nil {
-		slog.Warn("Invalid value for environment variable.", "key", key, "defaultValue", defaultValue)
-		duration, _ = time.ParseDuration(defaultValue)
-	}
-
-	return duration
+	return rasenv.GetEnvironmentVariableOrDefaultDuration(key, defaultValue)
 }
